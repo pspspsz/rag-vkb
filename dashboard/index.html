@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAG-VKB 向量知识库</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--primary:#3b82f6;--green:#22c55e;--red:#ef4444;--orange:#f59e0b;--purple:#8b5cf6;--border:#334155;--input:#1e293b}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;line-height:1.6;min-height:100vh}
+header{background:linear-gradient(135deg,#1e293b,#1d4ed8);padding:20px 28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+header h1{font-size:22px;font-weight:700}
+.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+.status-dot.online{background:var(--green);box-shadow:0 0 8px var(--green)}
+.status-dot.offline{background:var(--red)}
+main{max-width:1400px;margin:0 auto;padding:24px}
+.tabs{display:flex;gap:4px;margin-bottom:24px;border-bottom:2px solid var(--border);padding-bottom:0;overflow-x:auto}
+.tab{padding:10px 20px;background:transparent;color:var(--muted);border:none;cursor:pointer;font-size:14px;font-weight:600;white-space:nowrap;border-bottom:2px solid transparent;margin-bottom:-2px;transition:.2s}
+.tab:hover{color:var(--text)}
+.tab.active{color:var(--primary);border-bottom-color:var(--primary)}
+.panel{display:none}
+.panel.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:22px;margin-bottom:18px}
+.card h3{font-size:16px;margin-bottom:14px;display:flex;align-items:center;gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+input,select,textarea{background:var(--input);border:1px solid var(--border);color:var(--text);padding:8px 12px;border-radius:8px;font-size:14px;outline:none;width:100%}
+input:focus,select:focus,textarea:focus{border-color:var(--primary)}
+textarea{min-height:80px;resize:vertical}
+button{padding:8px 16px;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:.2s}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-green{background:var(--green);color:#fff}
+.btn-red{background:var(--red);color:#fff}
+.btn-orange{background:var(--orange);color:#000}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.btn-sm{padding:5px 10px;font-size:12px}
+.btn:hover{opacity:.85}
+label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px;font-weight:600}
+.form-group{margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--border);text-align:left}
+th{color:var(--muted);font-weight:700;background:#0f172a}
+tr:hover{background:rgba(59,130,246,.05)}
+.badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700}
+.badge-blue{background:#1e3a5f;color:#93c5fd}
+.badge-green{background:#14532d;color:#86efac}
+.badge-red{background:#7f1d1d;color:#fecaca}
+.badge-orange{background:#78350f;color:#fed7aa}
+.badge-purple{background:#3b0764;color:#ddd6fe}
+.result-box{background:#0f172a;border:1px solid var(--border);border-radius:10px;padding:14px;max-height:400px;overflow-y:auto;font-size:13px;white-space:pre-wrap;font-family:ui-monospace,monospace}
+.meta-row{display:flex;gap:20px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:8px}
+.loading{text-align:center;padding:40px;color:var(--muted)}
+.stats{display:flex;gap:18px;flex-wrap:wrap}
+.stat{text-align:center;padding:12px 20px;background:#0f172a;border-radius:10px;border:1px solid var(--border)}
+.stat .num{font-size:28px;font-weight:700}
+.stat .label{font-size:11px;color:var(--muted)}
+@media(max-width:860px){.grid2,.grid3{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>共用向量知识库</h1>
+  <div style="font-size:13px;color:var(--muted)">
+    <span class="status-dot online" id="statusDot"></span>
+    <span id="statusText">连接中...</span>
+  </div>
+</header>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" data-tab="search">检索测试</button>
+    <button class="tab" data-tab="knowledge">知识管理</button>
+    <button class="tab" data-tab="lifecycle">生命周期</button>
+    <button class="tab" data-tab="desensitize">脱敏测试</button>
+    <button class="tab" data-tab="config">配置查看</button>
+  </div>
+
+  <!-- 检索面板 -->
+  <div class="panel active" id="panel-search">
+    <div class="card">
+      <h3>跨库加权检索</h3>
+      <div class="grid2">
+        <div class="form-group">
+          <label>检索问题</label>
+          <input id="searchQuery" placeholder="例如：巴拉巴拉这款商品能打折吗？">
+        </div>
+        <div class="form-group">
+          <label>场景</label>
+          <select id="searchScenario"></select>
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="form-group"><label>用户角色</label><select id="searchRole"><option value="admin">admin</option><option value="boss">boss</option><option value="finance">finance</option><option value="manager">manager</option><option selected value="operator">operator</option><option value="customer_service">customer_service</option><option value="visual_designer">visual_designer</option><option value="viewer">viewer</option></select></div>
+        <div class="form-group"><label>Top-K</label><input id="searchTopK" type="number" value="10" min="1" max="50"></div>
+        <div class="form-group"><label>品牌过滤</label><input id="searchBrand" placeholder="可选：balabala"></div>
+      </div>
+      <button class="btn-primary" onclick="doSearch()">检索</button>
+    </div>
+    <div class="card" id="searchResultCard" style="display:none">
+      <h3>检索结果 <span id="searchStats" style="font-weight:400;font-size:13px;color:var(--muted)"></span></h3>
+      <div class="result-box" id="searchResults"></div>
+    </div>
+  </div>
+
+  <!-- 知识管理面板 -->
+  <div class="panel" id="panel-knowledge">
+    <div class="card">
+      <h3>创建知识条目</h3>
+      <div class="grid2">
+        <div class="form-group"><label>目标库</label><select id="kCol"></select></div>
+        <div class="form-group"><label>知识类型</label><input id="kType" placeholder="如：product_selling_point"></div>
+        <div class="form-group"><label>品牌</label><input id="kBrand" placeholder="如：balabala"></div>
+        <div class="form-group"><label>店铺ID</label><input id="kShop" placeholder="如：pdd_balabala"></div>
+        <div class="form-group"><label>来源类型</label><select id="kSource"><option value="manual">manual</option><option value="meeting">meeting</option><option value="erp">erp</option><option value="platform">platform</option><option value="boss_decision">boss_decision</option></select></div>
+        <div class="form-group"><label>风险等级</label><select id="kRisk"><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="critical">critical</option></select></div>
+        <div class="form-group"><label>权限等级</label><select id="kPerm"><option value="normal">normal</option><option value="sensitive">sensitive</option><option value="restricted">restricted</option></select></div>
+        <div class="form-group"><label>有效期至</label><input id="kValidUntil" type="date"></div>
+      </div>
+      <div class="form-group"><label>知识内容</label><textarea id="kContent" rows="4" placeholder="输入知识内容..."></textarea></div>
+      <button class="btn-primary" onclick="createKnowledge()">创建</button>
+      <span id="kMsg" style="margin-left:12px;font-size:13px;color:var(--green)"></span>
+    </div>
+    <div class="card">
+      <h3>快速填充测试数据</h3>
+      <button class="btn-outline btn-sm" onclick="seedDemoData()">填充8个库的演示数据</button>
+      <span style="font-size:12px;color:var(--muted);margin-left:8px">用于测试检索和脱敏功能</span>
+    </div>
+  </div>
+
+  <!-- 生命周期面板 -->
+  <div class="panel" id="panel-lifecycle">
+    <div class="grid2">
+      <div class="card">
+        <h3>ERP Webhook 模拟</h3>
+        <div class="form-group"><label>商品ID</label><input id="erpPid" placeholder="如：SKU-001"></div>
+        <div class="form-group"><label>事件</label><select id="erpEvent"><option value="product_created">product_created</option><option value="product_updated">product_updated</option><option value="product_offline">product_offline</option></select></div>
+        <button class="btn-orange" onclick="erpWebhook()">发送 Webhook</button>
+        <div class="result-box" id="erpResult" style="margin-top:12px;max-height:120px"></div>
+      </div>
+      <div class="card">
+        <h3>老板决策入库</h3>
+        <div class="form-group"><label>内容</label><textarea id="bossContent" rows="3">下个月开始所有Bala品牌童装毛利不得低于40%</textarea></div>
+        <div class="form-group"><label>负责人</label><input id="bossOwner" value="张总"></div>
+        <button class="btn-purple badge-purple" style="border:none;cursor:pointer;padding:8px 16px" onclick="bossDecision()">决策入库 (unverified)</button>
+        <div class="result-box" id="bossResult" style="margin-top:12px;max-height:120px"></div>
+      </div>
+      <div class="card">
+        <h3>即将过期条目</h3>
+        <button class="btn-outline" onclick="getExpiring()">查询7天内过期条目</button>
+        <div class="result-box" id="expiringResult" style="margin-top:12px"></div>
+      </div>
+      <div class="card">
+        <h3>清理任务</h3>
+        <button class="btn-red" onclick="triggerCleanup()">执行清理</button>
+        <div class="result-box" id="cleanupResult" style="margin-top:12px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 脱敏面板 -->
+  <div class="panel" id="panel-desensitize">
+    <div class="grid2">
+      <div class="card">
+        <h3>脱敏测试</h3>
+        <div class="form-group"><label>原始文本</label><textarea id="desenText" rows="6">结论：不能打折
+摘要：该商品当前售价低于毛利红线要求
+数值：成本23元，当前售价29元，毛利红线35%，实际毛利20.7%
+完整内容：巴拉巴拉童装SKU-001，供应商报价23元，当前拼多多售价29元，按财务规定毛利红线35%计算，最低售价应为35.38元。当前售价已低于红线，不可再打折。</textarea></div>
+        <div class="grid2">
+          <div class="form-group"><label>用户角色</label><select id="desenRole"><option value="admin">admin (L4)</option><option value="finance">finance (L4财务)</option><option value="manager">manager (L3)</option><option selected value="operator">operator (L1-L3)</option><option value="customer_service">customer_service (L1-L2)</option><option value="viewer">viewer (L0-L1)</option></select></div>
+          <div class="form-group"><label>知识类型</label><input id="desenTypes" value="product_knowledge,finance_knowledge"></div>
+        </div>
+        <button class="btn-primary" onclick="doDesensitize()">执行脱敏</button>
+      </div>
+      <div class="card">
+        <h3>脱敏结果</h3>
+        <div id="desenMeta" style="font-size:12px;color:var(--muted);margin-bottom:8px"></div>
+        <div class="result-box" id="desenOutput"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 配置面板 -->
+  <div class="panel" id="panel-config">
+    <div class="grid2">
+      <div class="card">
+        <h3>场景权重配置</h3>
+        <div class="result-box" id="configWeights">加载中...</div>
+      </div>
+      <div class="card">
+        <h3>角色权限配置</h3>
+        <div class="result-box" id="configRoles">加载中...</div>
+      </div>
+      <div class="card">
+        <h3>系统状态</h3>
+        <div class="result-box" id="configSystem">加载中...</div>
+      </div>
+      <div class="card">
+        <h3>禁词列表</h3>
+        <div class="result-box" id="configForbidden">加载中...</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+const API = '/api';
+
+// ---- 初始化 ----
+async function init() {
+  try {
+    const r = await fetch(API + '/health');
+    const d = await r.json();
+    document.getElementById('statusDot').className = 'status-dot online';
+    document.getElementById('statusText').textContent = `运行中 | ${d.collections?.length||0} 个库 | demo=${d.demo_mode}`;
+    await loadScenarios();
+    await loadCollections();
+  } catch(e) {
+    document.getElementById('statusDot').className = 'status-dot offline';
+    document.getElementById('statusText').textContent = '无法连接';
+  }
+}
+
+async function loadScenarios() {
+  const r = await fetch(API + '/scenarios');
+  const d = await r.json();
+  const sel = document.getElementById('searchScenario');
+  d.scenarios.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s.name;
+    opt.textContent = s.name + ' - ' + s.description;
+    sel.appendChild(opt);
+  });
+}
+
+async function loadCollections() {
+  const r = await fetch(API + '/health');
+  const d = await r.json();
+  const sel = document.getElementById('kCol');
+  (d.collections||[]).forEach(c => {
+    const opt = document.createElement('option');
+    opt.value = c;
+    opt.textContent = c;
+    sel.appendChild(opt);
+  });
+}
+
+// ---- 标签切换 ----
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('panel-' + t.dataset.tab).classList.add('active');
+    if (t.dataset.tab === 'config') loadConfig();
+  });
+});
+
+// ---- 检索 ----
+async function doSearch() {
+  const query = document.getElementById('searchQuery').value || '定价规则';
+  const filters = {};
+  const brand = document.getElementById('searchBrand').value.trim();
+  if (brand) filters.brand = brand;
+
+  const body = {
+    query, scenario: document.getElementById('searchScenario').value,
+    user_role: document.getElementById('searchRole').value,
+    top_k: parseInt(document.getElementById('searchTopK').value) || 10,
+    filters: Object.keys(filters).length ? filters : undefined
+  };
+
+  const r = await fetch(API + '/search', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d = await r.json();
+  document.getElementById('searchResultCard').style.display = 'block';
+  document.getElementById('searchStats').textContent = `共 ${d.total_hits} 条 | 输出粒度 L${d.output_level}`;
+
+  let html = '';
+  d.results.forEach((r,i) => {
+    html += `<div style="margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border)">
+      <span class="badge badge-blue">${r.collection}</span>
+      <span style="margin-left:6px;font-size:11px;color:var(--muted)">score=${r.score} weight=${r.weight}</span>
+      <div style="margin-top:4px">${r.content.substring(0,300)}</div>
+    </div>`;
+  });
+  document.getElementById('searchResults').innerHTML = html || '无结果';
+
+  if (d.desensitized_output) {
+    document.getElementById('searchResults').innerHTML += '<hr><strong>脱敏输出:</strong><br>' + d.desensitized_output;
+  }
+}
+
+// ---- 知识管理 ----
+async function createKnowledge() {
+  const body = {
+    collection: document.getElementById('kCol').value,
+    knowledge_type: document.getElementById('kType').value || 'general',
+    content: document.getElementById('kContent').value || '测试知识内容',
+    brand: document.getElementById('kBrand').value || undefined,
+    shop_id: document.getElementById('kShop').value || undefined,
+    source_type: document.getElementById('kSource').value,
+    risk_level: document.getElementById('kRisk').value,
+    permission_level: document.getElementById('kPerm').value,
+    valid_until: document.getElementById('kValidUntil').value || undefined
+  };
+  const r = await fetch(API + '/knowledge', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d = await r.json();
+  document.getElementById('kMsg').textContent = JSON.stringify(d);
+  setTimeout(() => document.getElementById('kMsg').textContent = '', 4000);
+}
+
+// ---- 生命周期 ----
+async function erpWebhook() {
+  const body = {
+    product_id: document.getElementById('erpPid').value || 'SKU-001',
+    event: document.getElementById('erpEvent').value,
+    content: '商品信息变更 - ' + new Date().toISOString(),
+    metadata: {brand:'balabala',platform:'pdd'}
+  };
+  const r = await fetch(API + '/lifecycle/webhook/erp', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  document.getElementById('erpResult').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function bossDecision() {
+  const body = {
+    content: document.getElementById('bossContent').value,
+    owner: document.getElementById('bossOwner').value || '张总',
+    metadata: {summary:'价格策略调整'}
+  };
+  const r = await fetch(API + '/lifecycle/boss-decision', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  document.getElementById('bossResult').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function getExpiring() {
+  const r = await fetch(API + '/lifecycle/expiring?days=7');
+  document.getElementById('expiringResult').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+async function triggerCleanup() {
+  const r = await fetch(API + '/lifecycle/trigger-cleanup', {method:'POST'});
+  document.getElementById('cleanupResult').textContent = JSON.stringify(await r.json(), null, 2);
+}
+
+// ---- 脱敏 ----
+async function doDesensitize() {
+  const body = {
+    raw_text: document.getElementById('desenText').value,
+    user_role: document.getElementById('desenRole').value,
+    knowledge_types: document.getElementById('desenTypes').value.split(',').map(s=>s.trim())
+  };
+  const r = await fetch(API + '/desensitize', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d = await r.json();
+  document.getElementById('desenMeta').innerHTML = `粒度: <b>L${d.output_level}</b> | 裁剪字段: ${d.stripped_fields.join(',')||'无'} | 禁词命中: ${d.censored_words.join(',')||'无'} | 重试: ${d.retry_count} | ${d.blocked?'<span style=color:var(--red)>已拦截</span>':'<span style=color:var(--green)>已通过</span>'}`;
+  document.getElementById('desenOutput').textContent = d.output_text;
+}
+
+// ---- 配置 ----
+async function loadConfig() {
+  try {
+    const w = await fetch(API + '/scenarios'); document.getElementById('configWeights').textContent = JSON.stringify(await w.json(), null, 2);
+    const r = await fetch(API + '/desensitize/roles'); document.getElementById('configRoles').textContent = JSON.stringify(await r.json(), null, 2);
+    const h = await fetch(API + '/health'); document.getElementById('configSystem').textContent = JSON.stringify(await h.json(), null, 2);
+    const f = await fetch(API + '/desensitize/forbidden-words'); document.getElementById('configForbidden').textContent = JSON.stringify(await f.json(), null, 2);
+  } catch(e) { console.error(e); }
+}
+
+// ---- 种子数据 ----
+async function seedDemoData() {
+  const data = [
+    {col:'company_rules', type:'approval_rule', content:'公司规则：任何超过5000元的调价必须经过经理审批。大额采购需走OA流程，紧急情况下可先斩后奏但需24小时内补审批。', brand:'', risk:'high', perm:'normal'},
+    {col:'brand_info', type:'brand_positioning', content:'巴拉巴拉(Balabala)品牌定位：中高端童装，目标人群为0-14岁儿童，核心卖点是安全面料和时尚设计。品牌禁用词：廉价、低端、地摊货。品牌色：活力橙+天空蓝。', brand:'balabala', risk:'medium', perm:'normal'},
+    {col:'finance_knowledge', type:'margin_rule', content:'财务规则：全品牌毛利红线为35%。童装品类最低毛利不得低于30%。特价清仓商品需单独审批，毛利率可放宽至15%。成本价含增值税进价，不含物流和包装费。', brand:'', risk:'critical', perm:'restricted'},
+    {col:'product_knowledge', type:'product_selling_point', content:'巴拉巴拉夏季透气连衣裙(SKU-BL-2024-001)：采用A类纯棉面料，透气性达国家标准的1.5倍。适用年龄3-8岁。2025年拼多多渠道累计销量超10万件，好评率98.2%。', brand:'balabala', risk:'low', perm:'normal'},
+    {col:'work_sop', type:'price_change_flow', content:'运营SOP-调价流程：1.运营发起调价申请 2.系统自动计算毛利 3.毛利≥35%自动通过 4.毛利30%-35%需主管审批 5.毛利<30%需经理审批 6.调价幅度>20%需额外提供竞品分析。', brand:'', risk:'medium', perm:'normal'},
+    {col:'platform_rules', type:'pdd_activity_rule', content:'拼多多平台规则(2026年5月生效)：618大促活动报名截止5月25日。活动价不得高于日常价的90%。平台扣点：童装类目5%，需叠加2%的百亿补贴扣点。虚假宣传处罚：首次警告，二次降权7天。', brand:'', risk:'medium', perm:'normal'},
+    {col:'agent_rules', type:'auto_execution_boundary', content:'Agent执行规则：自动改价仅限毛利≥35%且调价幅度≤5%的情况。涉及价格<成本+5元的一律禁止自动操作。客服Agent不可查看供应商信息和进货价。所有删除操作必须人工确认。', brand:'', risk:'high', perm:'sensitive'},
+    {col:'decision_review', type:'price_war_experience', content:'历史复盘(2025双11)：巴拉巴拉羽绒服与竞品打价格战，从299降至249，销量提升40%但毛利率从38%降至22%。结论：价格战短期有量但伤品牌。老板决策：今后非清仓不参与价格战。此经验有效期至2026年12月。', brand:'balabala', risk:'medium', perm:'normal'}
+  ];
+  let done = 0;
+  for (const item of data) {
+    try {
+      await fetch(API + '/knowledge', {method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({collection:item.col, knowledge_type:item.type, content:item.content, brand:item.brand, risk_level:item.risk, permission_level:item.perm, source_type:'manual'})});
+      done++;
+    } catch(e) { console.error(item.col, e); }
+  }
+  document.getElementById('kMsg').textContent = `已填充 ${done}/${data.length} 条演示数据`;
+}
+
+init();
+</script>
+</body>
+</html>

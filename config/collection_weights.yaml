@@ -1,0 +1,88 @@
+# 场景 → 库权重矩阵
+# final_score = library_weight × normalized_internal_score
+# hard_lower_limits: 该库在此场景下的最低允许权重
+
+scenarios:
+  # 定价场景
+  pricing:
+    description: "商品定价、调价决策"
+    weights:
+      agent_rules: 5
+      finance_knowledge: 4
+      product_knowledge: 3
+      decision_review: 2
+      platform_rules: 1
+    hard_lower_limits:
+      finance_knowledge: 3
+      agent_rules: 2
+
+  # 客服场景
+  customer_service:
+    description: "客服回复、商品咨询"
+    weights:
+      brand_info: 5
+      work_sop: 4
+      product_knowledge: 3
+      platform_rules: 2
+    hard_lower_limits:
+      work_sop: 3
+      brand_info: 2
+
+  # 财务场景
+  finance:
+    description: "对账、结算、成本分析"
+    weights:
+      finance_knowledge: 5
+      company_rules: 4
+      work_sop: 3
+      decision_review: 2
+    hard_lower_limits:
+      finance_knowledge: 4
+      company_rules: 2
+
+  # 平台规则咨询
+  platform_inquiry:
+    description: "平台活动规则、违规、处罚咨询"
+    weights:
+      platform_rules: 5
+      work_sop: 4
+      decision_review: 3
+      product_knowledge: 2
+    hard_lower_limits:
+      platform_rules: 4
+
+  # Agent自动执行判断
+  agent_execution:
+    description: "Agent判断是否能自动执行某动作"
+    weights:
+      agent_rules: 5
+      company_rules: 4
+      finance_knowledge: 3
+      work_sop: 2
+    hard_lower_limits:
+      agent_rules: 5
+      company_rules: 2
+
+  # 商品信息查询
+  product_info:
+    description: "查询商品资料、卖点、规格"
+    weights:
+      product_knowledge: 5
+      brand_info: 4
+      work_sop: 2
+      decision_review: 1
+    hard_lower_limits:
+      product_knowledge: 4
+
+  # 默认通用场景
+  general:
+    description: "通用知识检索"
+    weights:
+      company_rules: 3
+      work_sop: 3
+      brand_info: 2
+      product_knowledge: 2
+      platform_rules: 2
+      agent_rules: 2
+      decision_review: 1
+    hard_lower_limits: {}

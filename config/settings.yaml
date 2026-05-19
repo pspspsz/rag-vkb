@@ -1,0 +1,33 @@
+# 应用全局配置
+app:
+  host: "0.0.0.0"
+  port: 8000
+  demo_mode: true          # true=ChromaDB内存模式，无需持久化
+  debug: true
+
+embedding:
+  model_name: "shibing624/text2vec-base-chinese"
+  device: "cpu"            # cpu / cuda
+  batch_size: 32
+
+chromadb:
+  persist_path: "./chroma_data"   # demo_mode=false时生效
+  collection_names:
+    - company_rules
+    - brand_info
+    - finance_knowledge
+    - product_knowledge
+    - work_sop
+    - platform_rules
+    - agent_rules
+    - decision_review
+
+retrieval:
+  default_top_k: 10        # 每个库默认检索数量
+  final_top_k: 20          # 合并后最终返回数量
+  min_similarity: 0.3      # 最低相似度阈值
+
+lifecycle:
+  cleanup_interval_minutes: 60
+  notify_before_expiry_days: 7
+  archive_after_expiry_days: 90

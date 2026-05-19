@@ -1,0 +1,101 @@
+# 角色 × 知识类型 → 最大输出粒度 (L0-L4)
+# L0 = 无权限, L1 = 仅结论, L2 = 摘要(无数字), L3 = 含数值, L4 = 完整
+
+roles:
+  admin:
+    description: "系统管理员"
+    defaults:
+      "*": L4
+
+  boss:
+    description: "老板/决策层"
+    defaults:
+      "*": L4
+
+  finance:
+    description: "财务"
+    defaults:
+      "*": L2
+    overrides:
+      finance_knowledge: L4
+      company_rules: L4
+      work_sop: L3
+      decision_review: L3
+
+  manager:
+    description: "管理层"
+    defaults:
+      "*": L2
+    overrides:
+      product_knowledge: L3
+      work_sop: L3
+      brand_info: L3
+      platform_rules: L3
+      decision_review: L3
+
+  operator:
+    description: "运营"
+    defaults:
+      "*": L1
+    overrides:
+      product_knowledge: L3
+      brand_info: L3
+      work_sop: L3
+      platform_rules: L3
+      finance_knowledge: L1
+      decision_review: L2
+
+  customer_service:
+    description: "客服"
+    defaults:
+      "*": L1
+    overrides:
+      product_knowledge: L2
+      brand_info: L2
+      work_sop: L3
+      finance_knowledge: L0
+      decision_review: L0
+
+  visual_designer:
+    description: "视觉设计"
+    defaults:
+      "*": L1
+    overrides:
+      brand_info: L3
+      product_knowledge: L2
+      work_sop: L2
+      finance_knowledge: L0
+
+  viewer:
+    description: "只读用户"
+    defaults:
+      "*": L1
+    overrides:
+      finance_knowledge: L0
+      decision_review: L0
+      agent_rules: L0
+
+# 禁词表 — 命中则触发输出过滤
+forbidden_words:
+  - category: "财务敏感"
+    words:
+      - 毛利
+      - 毛利率
+      - 成本
+      - 成本价
+      - 进价
+      - 供应价
+      - 出厂价
+      - 结算价
+      - 底价
+      - 红线
+      - 利润率
+      - 净利
+      - 净利率
+  - category: "商业敏感"
+    words:
+      - 供应商
+      - 货源
+      - 返点
+      - 扣点比例
+      - 账期额度

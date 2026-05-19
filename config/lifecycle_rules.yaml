@@ -1,0 +1,50 @@
+# 知识来源对应的生命周期规则
+
+source_types:
+  erp:
+    description: "ERP/OMS系统同步"
+    trigger: webhook
+    auto_expire: false
+    renewal_allowed: false
+    default_status: active
+
+  platform:
+    description: "平台规则爬取"
+    trigger: crawl
+    on_new_version: supersede_old
+    renewal_allowed: true
+    max_renewals: 3
+    renewal_extension_days: 30
+    default_status: active
+
+  meeting:
+    description: "钉钉群/会议决策提炼"
+    trigger: manual
+    valid_until_required: true
+    renewal_allowed: true
+    max_renewals: 3
+    renewal_extension_days: 30
+    default_status: active
+
+  boss_decision:
+    description: "老板口头决策/指令"
+    trigger: manual
+    verification_timeout_hours: 24
+    default_status: unverified
+    renewal_allowed: false
+
+  manual:
+    description: "人工录入"
+    trigger: manual
+    renewal_allowed: true
+    max_renewals: 3
+    renewal_extension_days: 30
+    default_status: active
+
+cleanup:
+  run_interval_minutes: 60
+  archive_after_expiry_days: 90
+
+notifications:
+  notify_before_expiry_days: 7
+  enabled: false   # demo mode: 关闭通知
